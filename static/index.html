@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Club Match IA - Recomendaciones</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #ffffff;
+      --card: #f8fafc;
+      --accent: #22c55e;
+      --text: #111827;
+      --muted: #64748b;
+    }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px;
+    }
+    .container {
+      width: min(1100px, 100%);
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .badge {
+      background: #e2e8f0;
+      color: var(--muted);
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+      margin-bottom: 20px;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .row > * {
+      flex: 1 1 260px;
+    }
+    input, button {
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      padding: 12px 14px;
+      font-size: 14px;
+      background: #ffffff;
+      color: var(--text);
+      width: 100%;
+      box-sizing: border-box;
+    }
+    button {
+      background: var(--accent);
+      color: #0b1220;
+      border: none;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .muted { color: var(--muted); }
+    .list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+    .item {
+      background: #ffffff;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      padding: 12px;
+      border-radius: 12px;
+    }
+    img {
+      max-width: 100%;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: #ffffff;
+    }
+    .error {
+      color: #fca5a5;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="container" id="app" style="display:none;">
+    <div class="header">
+      <h1>Club Match IA</h1>
+      <span class="badge">Demo Web</span>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <div>
+          <label class="muted" for="studentId">ID del estudiante</label>
+          <input id="studentId" type="number" min="1" value="6" />
+        </div>
+        <div style="display:flex; align-items:end;">
+          <button id="runBtn">Generar recomendaciones</button>
+        </div>
+      </div>
+      <p id="status" class="muted" style="margin-top: 12px;"></p>
+    </div>
+
+    <div class="card">
+      <h2>Resumen</h2>
+      <div id="summary" class="muted">Sin datos</div>
+    </div>
+
+    <div class="card">
+      <h2>Métricas</h2>
+      <div id="metrics" class="muted">Sin datos</div>
+    </div>
+
+    <div class="card">
+      <h2>Gráfico de métricas</h2>
+      <div id="metricsPlot" class="muted">Sin gráfico</div>
+    </div>
+
+    <div class="card">
+      <h2>Clustering (K-Means)</h2>
+      <p class="muted">
+        Estos gráficos muestran cómo se agrupan los estudiantes según sus intereses.
+        El scatter usa PCA en 2D para visualizar los clusters, y la barra muestra cuántos
+        estudiantes hay en cada cluster. El marcador estrella es el estudiante consultado.
+      </p>
+      <div class="row">
+        <div id="kmeansScatter" class="muted">Sin gráfico</div>
+        <div id="kmeansCounts" class="muted">Sin gráfico</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Gráfico de convergencia</h2>
+      <div id="plotWrap" class="muted">Sin gráfico</div>
+    </div>
+
+    <div class="card">
+      <h2>Comparativa Manual vs Automática</h2>
+      <div id="compareWrap" class="muted">Sin comparativa</div>
+    </div>
+
+    <div class="card">
+      <h2>Recomendaciones</h2>
+      <div id="recs" class="muted">Sin datos</div>
+    </div>
+  </div>
+
+  <div class="container" id="login" style="max-width:520px;">
+    <div class="card">
+      <div class="header" style="margin-bottom:12px;">
+        <h1>Ingreso</h1>
+        <span class="badge">Acceso</span>
+      </div>
+      <p class="muted">Ingresa con tu correo institucional y clave.</p>
+      <div class="row">
+        <div>
+          <label class="muted" for="email">Correo</label>
+          <input id="email" type="email" placeholder="administrador@espe.edu.ec" />
+        </div>
+        <div>
+          <label class="muted" for="password">Clave</label>
+          <input id="password" type="password" placeholder="administrador" />
+        </div>
+      </div>
+      <div style="margin-top:14px;">
+        <button id="loginBtn">Entrar</button>
+      </div>
+      <p id="loginError" class="error" style="margin-top:10px;"></p>
+    </div>
+  </div>
+
+  <script>
+    const runBtn = document.getElementById('runBtn');
+    const appEl = document.getElementById('app');
+    const loginEl = document.getElementById('login');
+    const loginBtn = document.getElementById('loginBtn');
+    const loginError = document.getElementById('loginError');
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+    const studentIdInput = document.getElementById('studentId');
+    const statusEl = document.getElementById('status');
+    const summaryEl = document.getElementById('summary');
+    const metricsEl = document.getElementById('metrics');
+    const metricsPlot = document.getElementById('metricsPlot');
+    const kmeansScatter = document.getElementById('kmeansScatter');
+    const kmeansCounts = document.getElementById('kmeansCounts');
+    const plotWrap = document.getElementById('plotWrap');
+    const compareWrap = document.getElementById('compareWrap');
+    const recsEl = document.getElementById('recs');
+
+    function setStatus(text, isError = false) {
+      statusEl.textContent = text;
+      statusEl.className = isError ? 'error' : 'muted';
+    }
+
+    function isAuthenticated() {
+      return localStorage.getItem('clubmatch_auth') === '1';
+    }
+
+    function showApp() {
+      loginEl.style.display = 'none';
+      appEl.style.display = 'block';
+    }
+
+    function showLogin() {
+      appEl.style.display = 'none';
+      loginEl.style.display = 'block';
+    }
+
+    function handleLogin() {
+      loginError.textContent = '';
+      const email = (emailInput.value || '').trim();
+      const pass = (passwordInput.value || '').trim();
+      if (email === 'administrador@espe.edu.ec' && pass === 'administrador') {
+        localStorage.setItem('clubmatch_auth', '1');
+        showApp();
+      } else {
+        loginError.textContent = 'Credenciales inválidas';
+      }
+    }
+
+    function normalizePlotUrl(path) {
+      if (!path) return null;
+      const normalized = path.replace(/\\/g, '/');
+      if (normalized.startsWith('outputs/')) return `/${normalized}`;
+      const idx = normalized.lastIndexOf('outputs/');
+      if (idx >= 0) return `/${normalized.slice(idx)}`;
+      return `/${normalized}`;
+    }
+
+    async function generar() {
+      const id = Number(studentIdInput.value);
+      if (!id || id < 1) return;
+
+      runBtn.disabled = true;
+      setStatus('Generando recomendaciones...');
+      summaryEl.textContent = 'Cargando...';
+      metricsEl.textContent = 'Cargando...';
+      metricsPlot.textContent = 'Cargando...';
+      kmeansScatter.textContent = 'Cargando...';
+      kmeansCounts.textContent = 'Cargando...';
+      plotWrap.textContent = 'Cargando...';
+      compareWrap.textContent = 'Cargando...';
+      recsEl.textContent = 'Cargando...';
+
+      try {
+        const res = await fetch(`/api/public/recommendations/${id}`, { method: 'POST' });
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.detail || 'Error al generar recomendaciones');
+        }
+        const data = await res.json();
+
+        setStatus('Listo');
+
+        const meta = data.metadata || {};
+        const conv = (meta.convergencia || {});
+        summaryEl.innerHTML = `
+          <div><strong>Estudiante:</strong> ${data.estudiante?.nombre || 'N/A'}</div>
+          <div><strong>Tiempo:</strong> ${meta.tiempo_procesamiento_segundos || 'N/A'} s</div>
+          <div><strong>Algoritmo:</strong> ${meta.algoritmo || 'N/A'}</div>
+          <div><strong>Mejor fitness:</strong> ${conv.mejor_fitness ?? 'N/A'}</div>
+        `;
+
+        const m = meta.metricas || {};
+        metricsEl.innerHTML = `
+          <div><strong>Accuracy:</strong> ${m.accuracy ?? 'N/A'}</div>
+          <div><strong>Precision:</strong> ${m.precision ?? 'N/A'}</div>
+          <div><strong>Recall:</strong> ${m.recall ?? 'N/A'}</div>
+          <div><strong>F1-Score:</strong> ${m.f1_score ?? 'N/A'}</div>
+          <div><strong>Hit@${m.k ?? 'K'}:</strong> ${m.hit_at_k ?? 'N/A'}</div>
+        `;
+
+        const metricsUrl = normalizePlotUrl(m.output_path);
+        metricsPlot.innerHTML = metricsUrl
+          ? `<img src="${metricsUrl}" alt="Métricas" />`
+          : '<span class="muted">No hay gráfico generado</span>';
+
+        const cl = meta.clustering || {};
+        const scatterUrl = normalizePlotUrl(cl.cluster_scatter);
+        const countsUrl = normalizePlotUrl(cl.cluster_counts);
+        kmeansScatter.innerHTML = scatterUrl
+          ? `<img src="${scatterUrl}" alt="K-Means Scatter" />`
+          : '<span class="muted">No hay gráfico generado</span>';
+        kmeansCounts.innerHTML = countsUrl
+          ? `<img src="${countsUrl}" alt="K-Means Counts" />`
+          : '<span class="muted">No hay gráfico generado</span>';
+
+        const plotUrl = normalizePlotUrl(conv.output_path);
+        plotWrap.innerHTML = plotUrl
+          ? `<img src="${plotUrl}" alt="Convergencia" />`
+          : '<span class="muted">No hay gráfico generado</span>';
+
+        const comp = (meta.comparativa || {});
+        const compUrl = normalizePlotUrl(comp.output_path);
+        compareWrap.innerHTML = compUrl
+          ? `<img src="${compUrl}" alt="Comparativa" />`
+          : '<span class="muted">No hay comparativa generada</span>';
+
+        const recs = data.recomendaciones || [];
+        if (!recs.length) {
+          recsEl.innerHTML = '<span class="muted">Sin recomendaciones</span>';
+        } else {
+          recsEl.innerHTML = `
+            <div class="list">
+              ${recs.map(r => `
+                <div class="item">
+                  <div><strong>${r.club_name}</strong></div>
+                  <div class="muted">${r.club_type}</div>
+                  <div> Afinidad: ${r.afinidad_porcentaje}%</div>
+                  <div class="muted" style="margin-top:6px;">${(r.razones_match || []).join(' | ')}</div>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        }
+      } catch (e) {
+        setStatus(e.message || 'Error', true);
+        summaryEl.textContent = 'Error';
+        metricsEl.textContent = 'Error';
+        metricsPlot.textContent = 'Error';
+        kmeansScatter.textContent = 'Error';
+        kmeansCounts.textContent = 'Error';
+        plotWrap.textContent = 'Error';
+        compareWrap.textContent = 'Error';
+        recsEl.textContent = 'Error';
+      } finally {
+        runBtn.disabled = false;
+      }
+    }
+
+    runBtn.addEventListener('click', generar);
+    loginBtn.addEventListener('click', handleLogin);
+
+    if (isAuthenticated()) {
+      showApp();
+    } else {
+      showLogin();
+    }
+  </script>
+</body>
+</html>
